@@ -1,0 +1,1317 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Recurrent Neural Networks — explained simply</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* ============================================================
+   PEN & PAPER TOKENS
+   The whole lesson is drawn as if on a multi-pen chart recorder:
+   every concept keeps the same pen colour in every diagram.
+   ============================================================ */
+:root{
+  --paper:#EDF1E9;
+  --card:#FBFCF9;
+  --rule:#D4DECC;
+  --rule-soft:#E2E9DC;
+  --ink:#13221B;
+  --ink-2:#3F5248;
+  --ink-3:#6E8177;
+
+  --pen-x:#1B4DB1;   /* input        */
+  --pen-h:#A6206A;   /* hidden state */
+  --pen-y:#157F53;   /* output       */
+  --pen-g:#BF3B2B;   /* gradient     */
+
+  --pen-x-bg:#E6EDFA;
+  --pen-h-bg:#FAE7F1;
+  --pen-y-bg:#E3F2EA;
+  --pen-g-bg:#FAE9E6;
+
+  --display:"Space Grotesk",'Segoe UI',sans-serif;
+  --body:"Source Serif 4",Georgia,serif;
+  --mono:"JetBrains Mono",ui-monospace,Menlo,monospace;
+
+  --wrap:74rem;
+  --text:41rem;
+}
+
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0;
+  background:var(--paper);
+  color:var(--ink);
+  font-family:var(--body);
+  font-size:17px;
+  line-height:1.68;
+  -webkit-font-smoothing:antialiased;
+}
+:focus-visible{outline:3px solid var(--pen-x);outline-offset:3px;border-radius:2px}
+
+/* ---------- layout ---------- */
+.wrap{max-width:var(--wrap);margin:0 auto;padding:0 clamp(16px,4vw,44px)}
+.col{max-width:var(--text)}
+section{padding:56px 0;border-top:1px solid var(--rule)}
+section:first-of-type{border-top:0}
+
+/* ---------- masthead ---------- */
+.masthead{padding:clamp(32px,6vw,72px) 0 8px}
+.eyebrow{
+  font-family:var(--mono);font-size:.7rem;letter-spacing:.22em;
+  text-transform:uppercase;color:var(--ink-3);margin:0 0 18px
+}
+h1{
+  font-family:var(--display);font-weight:700;
+  font-size:clamp(2.4rem,7vw,4.6rem);line-height:.98;
+  letter-spacing:-.035em;margin:0 0 6px
+}
+h1 .loop{color:var(--pen-h)}
+.dek{
+  font-size:clamp(1.05rem,2.2vw,1.3rem);color:var(--ink-2);
+  max-width:38rem;margin:14px 0 0
+}
+
+/* ---------- headings ---------- */
+h2{
+  font-family:var(--display);font-weight:700;
+  font-size:clamp(1.5rem,3.6vw,2.15rem);line-height:1.12;
+  letter-spacing:-.025em;margin:0 0 10px
+}
+h3{
+  font-family:var(--display);font-weight:500;font-size:1.12rem;
+  letter-spacing:-.01em;margin:34px 0 8px
+}
+h4{font-family:var(--mono);font-size:.78rem;letter-spacing:.14em;
+  text-transform:uppercase;color:var(--ink-3);margin:26px 0 8px;font-weight:500}
+.marker{
+  font-family:var(--mono);font-size:.72rem;letter-spacing:.2em;
+  color:var(--pen-h);display:block;margin-bottom:14px;font-weight:700
+}
+p{margin:0 0 1.05em}
+.lede{font-size:1.1rem;color:var(--ink-2)}
+strong{font-weight:600}
+a{color:var(--pen-x)}
+
+/* ---------- analogy block: the pedagogy signature ---------- */
+.analogy{
+  position:relative;background:var(--card);
+  border:1px solid var(--rule);border-left:5px solid var(--pen-h);
+  border-radius:3px;padding:20px 24px 18px;margin:26px 0
+}
+.analogy::before{
+  content:"Analogy";position:absolute;top:-9px;left:18px;
+  background:var(--paper);padding:0 8px;
+  font-family:var(--mono);font-size:.64rem;letter-spacing:.2em;
+  text-transform:uppercase;color:var(--pen-h);font-weight:700
+}
+.analogy p:last-child{margin-bottom:0}
+
+.keypoint{
+  background:var(--pen-h-bg);border-radius:3px;padding:16px 20px;
+  margin:24px 0;font-size:1.02rem
+}
+.keypoint p:last-child{margin-bottom:0}
+
+/* ---------- chart-recorder diagram frame ---------- */
+figure{
+  margin:32px 0;background:var(--card);
+  border:1px solid var(--rule);border-radius:3px;overflow:hidden
+}
+.strip{
+  background-color:var(--card);
+  background-image:
+    linear-gradient(var(--rule-soft) 1px,transparent 1px),
+    linear-gradient(90deg,var(--rule-soft) 1px,transparent 1px);
+  background-size:26px 26px;
+  padding:22px 18px 10px;
+}
+.strip svg{display:block;width:100%;height:auto}
+figcaption{
+  font-family:var(--mono);font-size:.74rem;line-height:1.6;
+  color:var(--ink-2);padding:12px 18px 14px;border-top:1px solid var(--rule);
+  background:var(--card)
+}
+figcaption b{color:var(--ink);font-weight:700}
+.svg-label{font-family:var(--mono);font-size:13px;fill:var(--ink-2)}
+.svg-tiny{font-family:var(--mono);font-size:11px;fill:var(--ink-3)}
+.svg-cell{font-family:var(--mono);font-size:15px;font-weight:700;fill:var(--pen-h)}
+
+/* ---------- pen legend ---------- */
+.legend{
+  display:flex;flex-wrap:wrap;gap:8px;margin:22px 0 0;padding:0;list-style:none
+}
+.legend li{
+  display:flex;align-items:center;gap:8px;background:var(--card);
+  border:1px solid var(--rule);border-radius:99px;padding:5px 13px 5px 9px;
+  font-family:var(--mono);font-size:.72rem;color:var(--ink-2)
+}
+.swatch{width:15px;height:3px;border-radius:2px;flex:none}
+
+/* ---------- contents ---------- */
+.toc{margin:36px 0 0;padding:0;list-style:none;
+  display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:2px 26px}
+.toc a{
+  display:flex;gap:12px;padding:8px 0;border-bottom:1px solid var(--rule);
+  text-decoration:none;color:var(--ink);font-family:var(--display);font-size:.92rem
+}
+.toc a:hover{color:var(--pen-h)}
+.toc span{font-family:var(--mono);font-size:.72rem;color:var(--ink-3);padding-top:3px}
+
+/* ---------- math ---------- */
+.math{
+  font-family:var(--mono);font-size:clamp(.85rem,2.4vw,1rem);
+  background:var(--card);border:1px solid var(--rule);border-radius:3px;
+  padding:18px 20px;margin:22px 0;overflow-x:auto;line-height:2.1
+}
+.math .cx{color:var(--pen-x);font-weight:700}
+.math .ch{color:var(--pen-h);font-weight:700}
+.math .cy{color:var(--pen-y);font-weight:700}
+.math .note{color:var(--ink-3);font-size:.8em}
+code{
+  font-family:var(--mono);font-size:.88em;background:var(--pen-h-bg);
+  padding:1px 5px;border-radius:3px
+}
+
+/* ---------- tables ---------- */
+.tablewrap{overflow-x:auto;margin:24px 0}
+table{border-collapse:collapse;width:100%;font-size:.9rem;background:var(--card)}
+th,td{text-align:left;padding:10px 14px;border-bottom:1px solid var(--rule);vertical-align:top}
+th{
+  font-family:var(--mono);font-size:.7rem;letter-spacing:.12em;
+  text-transform:uppercase;color:var(--ink-3);font-weight:500;
+  border-bottom:1px solid var(--ink-3)
+}
+td:first-child{font-family:var(--mono);font-size:.84rem;white-space:nowrap;color:var(--ink)}
+
+/* ---------- code ---------- */
+pre{
+  background:#101C17;color:#DCE8E1;border-radius:3px;
+  padding:18px 20px;overflow-x:auto;margin:20px 0;
+  font-family:var(--mono);font-size:.82rem;line-height:1.7
+}
+pre .c{color:#7FA08F;font-style:italic}
+pre .k{color:#E0A3C8}
+pre .s{color:#9CC5A1}
+pre .n{color:#EBC98B}
+
+/* ---------- interactive panels ---------- */
+.panel{
+  background:var(--card);border:1px solid var(--rule);border-radius:3px;
+  padding:20px;margin:30px 0
+}
+.panel h4{margin-top:0}
+.btnrow{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 4px}
+button{
+  font-family:var(--mono);font-size:.76rem;letter-spacing:.06em;
+  background:var(--ink);color:var(--paper);border:0;border-radius:3px;
+  padding:9px 15px;cursor:pointer;transition:background .15s
+}
+button:hover{background:var(--pen-h)}
+button.ghost{background:transparent;color:var(--ink-2);border:1px solid var(--rule)}
+button.ghost:hover{border-color:var(--pen-h);color:var(--pen-h);background:transparent}
+button[disabled]{opacity:.35;cursor:not-allowed}
+input[type=range]{width:100%;accent-color:var(--pen-h)}
+.readout{
+  font-family:var(--mono);font-size:.82rem;line-height:1.9;
+  background:var(--pen-h-bg);border-radius:3px;padding:14px 16px;margin-top:14px;
+  white-space:pre-wrap;word-break:break-word
+}
+.sliderrow{display:grid;grid-template-columns:1fr;gap:4px;margin:12px 0}
+.sliderrow label{font-family:var(--mono);font-size:.75rem;color:var(--ink-2)}
+
+/* ---------- quiz ---------- */
+details{
+  background:var(--card);border:1px solid var(--rule);border-radius:3px;
+  padding:12px 16px;margin:10px 0
+}
+details[open]{border-color:var(--pen-h)}
+summary{cursor:pointer;font-family:var(--display);font-weight:500;font-size:.96rem}
+summary::marker{color:var(--pen-h)}
+details p{margin:10px 0 2px;font-size:.95rem;color:var(--ink-2)}
+
+/* ---------- misc ---------- */
+ul.plain{padding-left:1.15em;margin:0 0 1.05em}
+ul.plain li{margin-bottom:.45em}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(255px,1fr));gap:18px;margin:24px 0}
+.card{background:var(--card);border:1px solid var(--rule);border-radius:3px;padding:16px 18px}
+.card h5{font-family:var(--display);font-size:.98rem;margin:0 0 6px;font-weight:500}
+.card p{font-size:.92rem;color:var(--ink-2);margin:0}
+.tag{font-family:var(--mono);font-size:.68rem;letter-spacing:.1em;text-transform:uppercase}
+footer{border-top:1px solid var(--rule);padding:34px 0 60px;color:var(--ink-3);
+  font-family:var(--mono);font-size:.74rem;letter-spacing:.06em}
+
+/* ---------- motion ---------- */
+.pop{opacity:0;animation:pop .5s ease-out forwards}
+@keyframes pop{to{opacity:1}}
+@media (prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  .pop{animation:none;opacity:1}
+}
+@media (max-width:640px){
+  body{font-size:16px}
+  section{padding:40px 0}
+}
+</style>
+</head>
+<body>
+
+<!-- ============================ MASTHEAD ============================ -->
+<header class="masthead">
+  <div class="wrap">
+    <p class="eyebrow">Deep Learning · Sequence Models</p>
+    <h1>Recurrent<br>Neural <span class="loop">Networks</span></h1>
+    <p class="dek">A network that reads one thing at a time and remembers what it just read. This page builds that idea from zero — plain words first, pictures next, maths after that, code last.</p>
+
+    <figure>
+      <div class="strip">
+        <svg viewBox="0 0 960 268" role="img" aria-label="An RNN drawn as a single cell with a loop, and the same cell unrolled into four time steps connected by memory arrows.">
+          <defs>
+            <marker id="ah" markerWidth="9" markerHeight="9" refX="7" refY="3.2" orient="auto">
+              <path d="M0,0 L7,3.2 L0,6.4 z" fill="var(--pen-h)"/></marker>
+            <marker id="ax" markerWidth="9" markerHeight="9" refX="7" refY="3.2" orient="auto">
+              <path d="M0,0 L7,3.2 L0,6.4 z" fill="var(--pen-x)"/></marker>
+            <marker id="ay" markerWidth="9" markerHeight="9" refX="7" refY="3.2" orient="auto">
+              <path d="M0,0 L7,3.2 L0,6.4 z" fill="var(--pen-y)"/></marker>
+            <marker id="ai" markerWidth="9" markerHeight="9" refX="7" refY="3.2" orient="auto">
+              <path d="M0,0 L7,3.2 L0,6.4 z" fill="var(--ink-3)"/></marker>
+          </defs>
+
+          <!-- LEFT: looped form -->
+          <text class="svg-tiny" x="60" y="26">COMPACT FORM</text>
+          <rect x="72" y="102" width="82" height="62" rx="6" fill="var(--pen-h-bg)" stroke="var(--pen-h)" stroke-width="2"/>
+          <text class="svg-cell" x="113" y="139" text-anchor="middle">RNN</text>
+          <line x1="113" y1="216" x2="113" y2="170" stroke="var(--pen-x)" stroke-width="2" marker-end="url(#ax)"/>
+          <text class="svg-label" x="113" y="238" text-anchor="middle" fill="var(--pen-x)">x</text>
+          <line x1="113" y1="98" x2="113" y2="58" stroke="var(--pen-y)" stroke-width="2" marker-end="url(#ay)"/>
+          <text class="svg-label" x="113" y="48" text-anchor="middle" fill="var(--pen-y)">y</text>
+          <path d="M154,118 C202,104 202,162 156,148" fill="none" stroke="var(--pen-h)" stroke-width="2" marker-end="url(#ah)"/>
+          <text class="svg-label" x="206" y="138" fill="var(--pen-h)">memory</text>
+
+          <!-- unroll arrow -->
+          <line x1="266" y1="133" x2="322" y2="133" stroke="var(--ink-3)" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#ai)"/>
+          <text class="svg-tiny" x="294" y="120" text-anchor="middle">unroll</text>
+
+          <!-- RIGHT: unrolled -->
+          <text class="svg-tiny" x="352" y="26">UNROLLED THROUGH TIME</text>
+          <line x1="342" y1="133" x2="356" y2="133" stroke="var(--pen-h)" stroke-width="2" stroke-dasharray="4 4"/>
+          <g id="chain"></g>
+
+          <!-- time axis -->
+          <line x1="352" y1="252" x2="912" y2="252" stroke="var(--ink-3)" stroke-width="1"/>
+          <path d="M906,248 L913,252 L906,256 z" fill="var(--ink-3)"/>
+          <text class="svg-tiny" x="352" y="266">time</text>
+        </svg>
+      </div>
+      <figcaption><b>The whole idea in one picture.</b> The loop on the left is not four networks — it is <b>one</b> network reused at every time step, with a memory line carrying information forward.</figcaption>
+    </figure>
+
+    <ul class="legend">
+      <li><span class="swatch" style="background:var(--pen-x)"></span>x — input at this step</li>
+      <li><span class="swatch" style="background:var(--pen-h)"></span>h — hidden state (memory)</li>
+      <li><span class="swatch" style="background:var(--pen-y)"></span>y — output / prediction</li>
+      <li><span class="swatch" style="background:var(--pen-g)"></span>gradient (learning signal)</li>
+    </ul>
+
+    <nav aria-label="Contents">
+      <ul class="toc">
+        <li><a href="#s1"><span>01</span>Why we needed RNNs</a></li>
+        <li><a href="#s2"><span>02</span>Sequential data</a></li>
+        <li><a href="#s3"><span>03</span>Hidden state = memory</a></li>
+        <li><a href="#s4"><span>04</span>Unrolling &amp; shared weights</a></li>
+        <li><a href="#s5"><span>05</span>The equations</a></li>
+        <li><a href="#s6"><span>06</span>Inside one cell</a></li>
+        <li><a href="#s7"><span>07</span>Step through a real example</a></li>
+        <li><a href="#s8"><span>08</span>The five RNN shapes</a></li>
+        <li><a href="#s9"><span>09</span>Training: BPTT</a></li>
+        <li><a href="#s10"><span>10</span>Vanishing &amp; exploding gradients</a></li>
+        <li><a href="#s11"><span>11</span>LSTM, GRU &amp; friends</a></li>
+        <li><a href="#s12"><span>12</span>Code, three ways</a></li>
+        <li><a href="#s13"><span>13</span>Limits &amp; where RNNs still win</a></li>
+        <li><a href="#s14"><span>14</span>Recap, glossary, quiz</a></li>
+      </ul>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+
+<!-- ============================ 01 ============================ -->
+<section id="s1">
+  <div class="col">
+    <span class="marker">01</span>
+    <h2>Why we needed a new kind of network</h2>
+    <p class="lede">An ordinary neural network has a serious weakness: it forgets everything the instant it finishes one input.</p>
+
+    <p>A normal feed-forward network (an ANN) takes a fixed set of numbers, pushes them through some layers, and produces an answer. Then it starts the next input completely fresh. It has no idea what it just saw.</p>
+
+    <div class="analogy">
+      <p>Imagine a person reading a novel who forgets the previous word the moment their eyes move to the next one. They can see letters perfectly. They can even recognise each word. But they will never understand a single sentence — because meaning lives in the <em>order</em> and the <em>connection</em> between words, not in any word alone.</p>
+    </div>
+
+    <p>Try this sentence yourself:</p>
+    <div class="math">"I grew up in France … so I speak fluent <span class="cy">____</span>"</div>
+    <p>You answered <em>French</em>. You did that only because you remembered the word <em>France</em> from many words earlier. A feed-forward network looking at the blank alone has nothing to go on.</p>
+  </div>
+
+  <figure>
+    <div class="strip">
+      <svg viewBox="0 0 900 300" role="img" aria-label="Top: three separate feed-forward networks each seeing one word with no connection between them, all outputting a question mark. Bottom: the same words in one RNN chain, memory arrows connecting them, outputting French.">
+        <defs>
+          <marker id="a2h" markerWidth="9" markerHeight="9" refX="7" refY="3.2" orient="auto"><path d="M0,0 L7,3.2 L0,6.4 z" fill="var(--pen-h)"/></marker>
+          <marker id="a2y" markerWidth="9" markerHeight="9" refX="7" refY="3.2" orient="auto"><path d="M0,0 L7,3.2 L0,6.4 z" fill="var(--pen-y)"/></marker>
+          <marker id="a2g" markerWidth="9" markerHeight="9" refX="7" refY="3.2" orient="auto"><path d="M0,0 L7,3.2 L0,6.4 z" fill="var(--pen-g)"/></marker>
+        </defs>
+
+        <text class="svg-tiny" x="10" y="20">A · FEED-FORWARD NETWORK — NO MEMORY</text>
+        <g>
+          <!-- three isolated nets -->
+          <g>
+            <rect x="40" y="60" width="120" height="48" rx="5" fill="#fff" stroke="var(--ink-3)" stroke-width="1.5"/>
+            <text class="svg-label" x="100" y="90" text-anchor="middle">ANN</text>
+            <text class="svg-label" x="100" y="134" text-anchor="middle" fill="var(--pen-x)">"France"</text>
+            <text class="svg-label" x="100" y="46" text-anchor="middle" fill="var(--pen-g)">?</text>
+          </g>
+          <g>
+            <rect x="230" y="60" width="120" height="48" rx="5" fill="#fff" stroke="var(--ink-3)" stroke-width="1.5"/>
+            <text class="svg-label" x="290" y="90" text-anchor="middle">ANN</text>
+            <text class="svg-label" x="290" y="134" text-anchor="middle" fill="var(--pen-x)">"speak"</text>
+            <text class="svg-label" x="290" y="46" text-anchor="middle" fill="var(--pen-g)">?</text>
+          </g>
+          <g>
+            <rect x="420" y="60" width="120" height="48" rx="5" fill="#fff" stroke="var(--ink-3)" stroke-width="1.5"/>
+            <text class="svg-label" x="480" y="90" text-anchor="middle">ANN</text>
+            <text class="svg-label" x="480" y="134" text-anchor="middle" fill="var(--pen-x)">"fluent"</text>
+            <text class="svg-label" x="480" y="46" text-anchor="middle" fill="var(--pen-g)">?</text>
+          </g>
+          <!-- broken links -->
+          <line x1="164" y1="84" x2="226" y2="84" stroke="var(--pen-g)" stroke-width="1.5" stroke-dasharray="3 5"/>
+          <line x1="354" y1="84" x2="416" y2="84" stroke="var(--pen-g)" stroke-width="1.5" stroke-dasharray="3 5"/>
+          <text class="svg-tiny" x="195" y="76" text-anchor="middle" fill="var(--pen-g)">✕</text>
+          <text class="svg-tiny" x="385" y="76" text-anchor="middle" fill="var(--pen-g)">✕</text>
+          <text class="svg-label" x="580" y="90" fill="var(--pen-g)">no link → no context</text>
+        </g>
+
+        <line x1="10" y1="166" x2="890" y2="166" stroke="var(--rule)" stroke-width="1"/>
+
+        <text class="svg-tiny" x="10" y="192">B · RECURRENT NETWORK — MEMORY CARRIED FORWARD</text>
+        <g>
+          <rect x="40" y="216" width="120" height="48" rx="5" fill="var(--pen-h-bg)" stroke="var(--pen-h)" stroke-width="1.8"/>
+          <text class="svg-label" x="100" y="246" text-anchor="middle" fill="var(--pen-h)">RNN</text>
+          <text class="svg-label" x="100" y="290" text-anchor="middle" fill="var(--pen-x)">"France"</text>
+
+          <rect x="230" y="216" width="120" height="48" rx="5" fill="var(--pen-h-bg)" stroke="var(--pen-h)" stroke-width="1.8"/>
+          <text class="svg-label" x="290" y="246" text-anchor="middle" fill="var(--pen-h)">RNN</text>
+          <text class="svg-label" x="290" y="290" text-anchor="middle" fill="var(--pen-x)">"speak"</text>
+
+          <rect x="420" y="216" width="120" height="48" rx="5" fill="var(--pen-h-bg)" stroke="var(--pen-h)" stroke-width="1.8"/>
+          <text class="svg-label" x="480" y="246" text-anchor="middle" fill="var(--pen-h)">RNN</text>
+          <text class="svg-label" x="480" y="290" text-anchor="middle" fill="var(--pen-x)">"fluent"</text>
+
+          <line x1="164" y1="240" x2="224" y2="240" stroke="var(--pen-h)" stroke-width="2" marker-end="url(#a2h)"/>
+          <line x1="354" y1="240" x2="414" y2="240" stroke="var(--pen-h)" stroke-width="2" marker-end="url(#a2h)"/>
+          <line x1="544" y1="240" x2="604" y2="240" stroke="var(--pen-y)" stroke-width="2" marker-end="url(#a2y)"/>
+          <text class="svg-label" x="614" y="245" fill="var(--pen-y)">"French"</text>
+          <text class="svg-tiny" x="194" y="232" text-anchor="middle" fill="var(--pen-h)">carries "France"</text>
+        </g>
+      </svg>
+    </div>
+    <figcaption><b>Same three words, two very different readers.</b> Top: three independent guesses, each blind to the others. Bottom: one reader whose memory line still holds "France" when the blank arrives.</figcaption>
+  </figure>
+
+  <div class="col">
+    <h3>Three concrete problems an RNN fixes</h3>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>Problem with an ANN</th><th>What it means in practice</th><th>RNN's answer</th></tr></thead>
+        <tbody>
+          <tr><td>No memory</td><td>Every input is judged in isolation; word order is invisible</td><td>A hidden state that survives from step to step</td></tr>
+          <tr><td>Fixed input size</td><td>You must decide up front: exactly 20 words, always</td><td>Loop as many times as the sequence is long</td></tr>
+          <tr><td>No weight sharing</td><td>"rain" in position 3 and position 40 are learned separately</td><td>The same weights are applied at every position</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ 02 ============================ -->
+<section id="s2">
+  <div class="col">
+    <span class="marker">02</span>
+    <h2>What counts as sequential data</h2>
+    <p class="lede">Data is sequential when shuffling it destroys its meaning.</p>
+
+    <p>That is the whole test. If you can shuffle the rows and lose nothing, an ordinary network is fine. If shuffling breaks it, you need something that respects order.</p>
+
+    <div class="math">"Dog bites man"  <span class="note">→ ordinary news</span><br>"Man bites dog"  <span class="note">→ front page. Same words, opposite meaning.</span></div>
+  </div>
+
+  <div class="two">
+    <div class="card"><h5>Text &amp; language</h5><p>Sentences, chats, reviews, code. Meaning is built word by word.</p></div>
+    <div class="card"><h5>Time series</h5><p>Stock prices, temperature, electricity load, server CPU usage, patient vitals.</p></div>
+    <div class="card"><h5>Audio &amp; speech</h5><p>A sound wave sampled thousands of times per second — order is everything.</p></div>
+    <div class="card"><h5>Video</h5><p>Frames in order. "Sitting down" and "standing up" are the same frames, reversed.</p></div>
+    <div class="card"><h5>Biological sequences</h5><p>DNA, protein chains — the ordering of bases carries the information.</p></div>
+    <div class="card"><h5>User behaviour</h5><p>Clickstreams, purchase history, sensor logs from a machine on the shop floor.</p></div>
+  </div>
+
+  <div class="col">
+    <div class="keypoint"><p><strong>Vocabulary:</strong> one <em>sequence</em> is one example (one sentence, one week of readings). One <em>time step</em> is one item inside it (one word, one day). We write the item at step <span style="color:var(--pen-x)"><b>t</b></span> as <code>x<sub>t</sub></code>, and a sequence of length <em>T</em> as x<sub>1</sub>, x<sub>2</sub>, …, x<sub>T</sub>.</p></div>
+  </div>
+</section>
+
+<!-- ============================ 03 ============================ -->
+<section id="s3">
+  <div class="col">
+    <span class="marker">03</span>
+    <h2>The hidden state: a running summary</h2>
+    <p class="lede">The single new idea in an RNN is one vector that gets updated at every step and passed to the next one.</p>
+
+    <div class="analogy">
+      <p>You are watching a film. You are not storing every frame in your head — you are keeping a short mental summary: <em>"the detective suspects the brother, the brother is lying."</em> Each new scene <strong>updates</strong> that summary rather than replacing it. When the twist arrives in the last five minutes, you understand it because of the summary you have been maintaining for two hours.</p>
+      <p>That running summary is the <strong>hidden state</strong>, written <code>h<sub>t</sub></code>. The film's scenes are the inputs <code>x<sub>t</sub></code>.</p>
+    </div>
+
+    <p>So at every time step the RNN does exactly two things:</p>
+    <ul class="plain">
+      <li><strong>Update the summary.</strong> Mix the new input with the old summary → new summary.</li>
+      <li><strong>Optionally answer.</strong> Read a prediction off the current summary.</li>
+    </ul>
+
+    <p>Notice what the summary is <em>not</em>: it is not a transcript. It is a fixed-size vector — say 128 numbers — no matter whether the sequence is 5 items long or 5,000. The network has to learn to squeeze the useful part of the past into those 128 numbers and let the rest go. That compression is the RNN's power, and later you will see it is also its weakness.</p>
+
+    <div class="keypoint"><p><strong>h<sub>0</sub></strong> — the summary before anything has been read — is normally just a vector of zeros. A blank notebook.</p></div>
+  </div>
+</section>
+
+<!-- ============================ 04 ============================ -->
+<section id="s4">
+  <div class="col">
+    <span class="marker">04</span>
+    <h2>Unrolling, and why the weights are shared</h2>
+    <p class="lede">Drawing the loop opened out across time makes an RNN look like a deep network — and that picture explains almost everything that follows.</p>
+
+    <p>A loop is hard to reason about, so we draw one copy of the cell per time step. This is called <strong>unrolling</strong>. It is only a drawing — there is still just one cell and one set of weights.</p>
+  </div>
+
+  <figure>
+    <div class="strip">
+      <svg viewBox="0 0 900 330" role="img" aria-label="An RNN unrolled over four time steps showing weight matrix U from input to hidden, W from hidden to hidden, and V from hidden to output, repeated identically at each step.">
+        <defs>
+          <marker id="a3x" markerWidth="9" markerHeight="9" refX="7" refY="3.2" orient="auto"><path d="M0,0 L7,3.2 L0,6.4 z" fill="var(--pen-x)"/></marker>
+          <marker id="a3h" markerWidth="9" markerHeight="9" refX="7" refY="3.2" orient="auto"><path d="M0,0 L7,3.2 L0,6.4 z" fill="var(--pen-h)"/></marker>
+          <marker id="a3y" markerWidth="9" markerHeight="9" refX="7" refY="3.2" orient="auto"><path d="M0,0 L7,3.2 L0,6.4 z" fill="var(--pen-y)"/></marker>
+        </defs>
+        <g id="unrolled"></g>
+      </svg>
+    </div>
+    <figcaption><b>Three weight matrices, reused at every single step.</b> <b>U</b> reads the input, <b>W</b> carries the memory forward, <b>V</b> turns memory into an answer. They never change from step to step within a sequence.</figcaption>
+  </figure>
+
+  <div class="col">
+    <h3>Why sharing weights matters so much</h3>
+
+    <div class="analogy">
+      <p>A factory could hire one worker for every hour of the shift, each trained separately — worker #1 only ever learns the 9 a.m. job, worker #40 only the 4 p.m. job. Or it could train <strong>one</strong> worker who does the same job every hour and simply carries their notes forward.</p>
+      <p>The second factory learns faster, needs far fewer people, and can run a 12-hour shift even though it only ever practised 8.</p>
+    </div>
+
+    <ul class="plain">
+      <li><strong>Any length works.</strong> The model has no notion of "position 40", so a 40-word review and a 400-word review both run through the same machinery.</li>
+      <li><strong>Far fewer parameters.</strong> Three matrices total, not three per time step.</li>
+      <li><strong>A pattern learned once is known everywhere.</strong> If the network learns that "not" flips sentiment, it knows that at position 2 and at position 200.</li>
+    </ul>
+
+    <div class="keypoint"><p><strong>Common confusion:</strong> the unrolled picture looks like a very deep network with 100 layers when T = 100. In terms of gradient flow, it genuinely behaves like one — which is exactly why RNNs suffer the problems in section 10. But in terms of parameters, it is still one small layer.</p></div>
+  </div>
+</section>
+
+<!-- ============================ 05 ============================ -->
+<section id="s5">
+  <div class="col">
+    <span class="marker">05</span>
+    <h2>The equations — two lines, that's all</h2>
+    <p class="lede">Everything above compresses into two formulas. Read them as sentences, not symbols.</p>
+
+    <div class="math">
+<span class="ch">h<sub>t</sub></span> = tanh( <b>U</b>·<span class="cx">x<sub>t</sub></span> + <b>W</b>·<span class="ch">h<sub>t−1</sub></span> + b<sub>h</sub> )<br>
+<span class="cy">y<sub>t</sub></span> = softmax( <b>V</b>·<span class="ch">h<sub>t</sub></span> + b<sub>y</sub> )
+    </div>
+
+    <p>In plain English:</p>
+    <ul class="plain">
+      <li><strong>Line 1:</strong> "New memory = squash( what I just read + what I already remembered + a small bias )."</li>
+      <li><strong>Line 2:</strong> "Answer = read the memory through one more layer." (Use <em>softmax</em> for classification, or nothing at all for a regression value.)</li>
+    </ul>
+
+    <h3>What every symbol means</h3>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>Symbol</th><th>Name</th><th>Shape</th><th>Job</th></tr></thead>
+        <tbody>
+          <tr><td>x<sub>t</sub></td><td>input at step t</td><td>(n, 1)</td><td>One word embedding, one day's readings</td></tr>
+          <tr><td>h<sub>t</sub></td><td>hidden state</td><td>(m, 1)</td><td>The running summary after seeing step t</td></tr>
+          <tr><td>U</td><td>input weights</td><td>(m, n)</td><td>Turns the new input into memory-language</td></tr>
+          <tr><td>W</td><td>recurrent weights</td><td>(m, m)</td><td>Decides how much of the old memory survives</td></tr>
+          <tr><td>V</td><td>output weights</td><td>(k, m)</td><td>Turns memory into a prediction</td></tr>
+          <tr><td>b<sub>h</sub>, b<sub>y</sub></td><td>biases</td><td>(m,1), (k,1)</td><td>Shift the result up or down</td></tr>
+          <tr><td>tanh</td><td>activation</td><td>—</td><td>Squashes every number into −1 … +1</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3>Why tanh and not something else?</h3>
+    <p>The hidden state is fed back into itself over and over. Without a squashing function the numbers would grow without limit after a few dozen steps. <strong>tanh</strong> keeps every value politely between −1 and +1, and because it is centred on zero it lets memory be positive <em>or</em> negative — useful, since "strongly not this" is as informative as "strongly this". ReLU is occasionally used instead, but it has no upper bound, so it needs careful initialisation to stay stable.</p>
+  </div>
+</section>
+
+<!-- ============================ 06 ============================ -->
+<section id="s6">
+  <div class="col">
+    <span class="marker">06</span>
+    <h2>Inside one cell, step by step</h2>
+    <p class="lede">Open up a single box from the unrolled chain and this is all that is inside.</p>
+  </div>
+
+  <figure>
+    <div class="strip">
+      <svg viewBox="0 0 900 366" role="img" aria-label="The internals of one RNN cell: input times U and previous hidden times W are added with a bias, passed through tanh to give the new hidden state, which then goes to the next time step and through V and softmax to the output.">
+        <defs>
+          <marker id="a4x" markerWidth="9" markerHeight="9" refX="7" refY="3.2" orient="auto"><path d="M0,0 L7,3.2 L0,6.4 z" fill="var(--pen-x)"/></marker>
+          <marker id="a4h" markerWidth="9" markerHeight="9" refX="7" refY="3.2" orient="auto"><path d="M0,0 L7,3.2 L0,6.4 z" fill="var(--pen-h)"/></marker>
+          <marker id="a4y" markerWidth="9" markerHeight="9" refX="7" refY="3.2" orient="auto"><path d="M0,0 L7,3.2 L0,6.4 z" fill="var(--pen-y)"/></marker>
+        </defs>
+
+        <!-- output, sitting outside the recurrent cell -->
+        <text class="svg-label" x="682" y="34" fill="var(--pen-y)">y t</text>
+        <line x1="628" y1="58" x2="628" y2="30" stroke="var(--pen-y)" stroke-width="2" marker-end="url(#a4y)"/>
+        <rect x="584" y="62" width="88" height="40" rx="4" fill="var(--pen-y-bg)" stroke="var(--pen-y)" stroke-width="1.6"/>
+        <text class="svg-label" x="628" y="87" text-anchor="middle" fill="var(--pen-y)">× V → softmax</text>
+        <line x1="628" y1="160" x2="628" y2="106" stroke="var(--pen-y)" stroke-width="2" marker-end="url(#a4y)"/>
+
+        <!-- the cell boundary -->
+        <rect x="150" y="118" width="560" height="182" rx="8" fill="none" stroke="var(--rule)" stroke-width="1.5" stroke-dasharray="6 5"/>
+        <text class="svg-tiny" x="162" y="110">ONE CELL, AT TIME STEP t</text>
+
+        <!-- input x -->
+        <text class="svg-label" x="58" y="160" fill="var(--pen-x)">x</text>
+        <text class="svg-tiny" x="70" y="164" fill="var(--pen-x)">t</text>
+        <line x1="86" y1="156" x2="186" y2="156" stroke="var(--pen-x)" stroke-width="2" marker-end="url(#a4x)"/>
+        <rect x="192" y="136" width="76" height="40" rx="4" fill="var(--pen-x-bg)" stroke="var(--pen-x)" stroke-width="1.6"/>
+        <text class="svg-label" x="230" y="161" text-anchor="middle" fill="var(--pen-x)">× U</text>
+
+        <!-- previous hidden -->
+        <text class="svg-label" x="50" y="248" fill="var(--pen-h)">h</text>
+        <text class="svg-tiny" x="62" y="252" fill="var(--pen-h)">t−1</text>
+        <line x1="92" y1="244" x2="186" y2="244" stroke="var(--pen-h)" stroke-width="2" marker-end="url(#a4h)"/>
+        <rect x="192" y="224" width="76" height="40" rx="4" fill="var(--pen-h-bg)" stroke="var(--pen-h)" stroke-width="1.6"/>
+        <text class="svg-label" x="230" y="249" text-anchor="middle" fill="var(--pen-h)">× W</text>
+
+        <!-- adder -->
+        <line x1="272" y1="156" x2="330" y2="180" stroke="var(--pen-x)" stroke-width="2"/>
+        <line x1="272" y1="244" x2="330" y2="206" stroke="var(--pen-h)" stroke-width="2"/>
+        <circle cx="352" cy="193" r="22" fill="#fff" stroke="var(--ink)" stroke-width="1.8"/>
+        <text class="svg-label" x="352" y="199" text-anchor="middle">+</text>
+        <text class="svg-tiny" x="352" y="240" text-anchor="middle">add bias b</text>
+
+        <!-- tanh -->
+        <line x1="376" y1="193" x2="424" y2="193" stroke="var(--ink)" stroke-width="2"/>
+        <rect x="430" y="167" width="92" height="52" rx="4" fill="#fff" stroke="var(--ink)" stroke-width="1.8"/>
+        <text class="svg-label" x="476" y="198" text-anchor="middle">tanh</text>
+        <path d="M440,212 C458,212 462,176 476,176 C490,176 494,212 512,212" fill="none" stroke="var(--ink-3)" stroke-width="1" opacity=".45"/>
+
+        <!-- new hidden -->
+        <line x1="526" y1="193" x2="586" y2="193" stroke="var(--pen-h)" stroke-width="2.4" marker-end="url(#a4h)"/>
+        <rect x="592" y="167" width="72" height="52" rx="4" fill="var(--pen-h-bg)" stroke="var(--pen-h)" stroke-width="2"/>
+        <text class="svg-label" x="628" y="198" text-anchor="middle" fill="var(--pen-h)">h t</text>
+
+        <!-- to next step -->
+        <line x1="668" y1="193" x2="806" y2="193" stroke="var(--pen-h)" stroke-width="2" marker-end="url(#a4h)"/>
+        <text class="svg-tiny" x="740" y="184" text-anchor="middle" fill="var(--pen-h)">to step t+1</text>
+
+        <!-- caption strip -->
+        <text class="svg-tiny" x="150" y="330">1 · read input</text>
+        <text class="svg-tiny" x="300" y="330">2 · add old memory</text>
+        <text class="svg-tiny" x="452" y="330">3 · squash</text>
+        <text class="svg-tiny" x="576" y="330">4 · new memory</text>
+        <text class="svg-tiny" x="712" y="330">5 · answer + pass on</text>
+        <line x1="150" y1="342" x2="862" y2="342" stroke="var(--rule)" stroke-width="1"/>
+      </svg>
+    </div>
+    <figcaption><b>Five operations, repeated T times.</b> There are no gates, no valves, no extra machinery — a simple RNN really is just multiply, add, squash.</figcaption>
+  </figure>
+</section>
+
+<!-- ============================ 07 ============================ -->
+<section id="s7">
+  <div class="col">
+    <span class="marker">07</span>
+    <h2>Step through a real forward pass</h2>
+    <p class="lede">One input number, one hidden number, tiny weights. Press the button and watch the memory build.</p>
+    <p>The sequence is <code>x = [1.0, 0.5, 2.0]</code> and the weights are <code>U = 0.6</code>, <code>W = 0.8</code>, <code>b<sub>h</sub> = 0.1</code>, <code>V = 1.5</code>, <code>b<sub>y</sub> = −0.2</code>. Memory starts empty: <code>h₀ = 0</code>.</p>
+  </div>
+
+  <div class="panel">
+    <h4>Forward pass, one step at a time</h4>
+    <div id="fwdviz"></div>
+    <div class="btnrow">
+      <button id="fwdNext">Next time step ▸</button>
+      <button id="fwdAll" class="ghost">Run all</button>
+      <button id="fwdReset" class="ghost">Reset</button>
+    </div>
+    <div class="readout" id="fwdOut">Press "Next time step" to begin. h₀ = 0.0000 — the notebook is blank.</div>
+  </div>
+
+  <div class="col">
+    <div class="keypoint"><p><strong>Look at what happened.</strong> By step 3 the memory value 0.9533 was shaped by all three inputs, not just the last one — and the <code>0.8 × h</code> term is what smuggled the earlier information forward. If W had been 0.0, step 3 would have forgotten everything before it.</p></div>
+  </div>
+</section>
+
+<!-- ============================ 08 ============================ -->
+<section id="s8">
+  <div class="col">
+    <span class="marker">08</span>
+    <h2>The five shapes of an RNN</h2>
+    <p class="lede">How many things go in, how many come out? That single question gives you every RNN architecture you will meet.</p>
+  </div>
+
+  <figure>
+    <div class="strip">
+      <svg viewBox="0 0 940 300" role="img" aria-label="Five RNN configurations side by side: one to one, one to many, many to one, many to many synchronised, and many to many encoder decoder.">
+        <defs>
+          <marker id="a5h" markerWidth="8" markerHeight="8" refX="6.5" refY="3" orient="auto"><path d="M0,0 L6.5,3 L0,6 z" fill="var(--pen-h)"/></marker>
+        </defs>
+        <g id="shapes"></g>
+      </svg>
+    </div>
+    <figcaption><b>Blue below = input, green above = output, pink = the cell.</b> The encoder–decoder on the right is the odd one out: it reads the whole input first, then starts writing.</figcaption>
+  </figure>
+
+  <div class="col">
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>Shape</th><th>Real task</th><th>What it looks like</th></tr></thead>
+        <tbody>
+          <tr><td>one → one</td><td>Plain image classification</td><td>Not really recurrent; shown for contrast</td></tr>
+          <tr><td>one → many</td><td>Image captioning, music generation</td><td>One picture in, a sentence out, word by word</td></tr>
+          <tr><td>many → one</td><td>Sentiment analysis, fault prediction from sensor history</td><td>Read the whole review, output one label at the end</td></tr>
+          <tr><td>many → many <span class="tag">synced</span></td><td>Named-entity recognition, POS tagging, per-frame video labels</td><td>One output for every input, at the same time</td></tr>
+          <tr><td>many → many <span class="tag">seq2seq</span></td><td>Machine translation, summarisation, chatbots</td><td>Encoder reads everything → decoder writes everything</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="keypoint"><p><strong>Why seq2seq needs two RNNs:</strong> a Hindi sentence and its English translation are rarely the same length, and the word order differs. So one RNN (the encoder) compresses the whole input into a single memory vector, and a second RNN (the decoder) unpacks that vector into the output sequence.</p></div>
+  </div>
+</section>
+
+<!-- ============================ 09 ============================ -->
+<section id="s9">
+  <div class="col">
+    <span class="marker">09</span>
+    <h2>How an RNN learns: backpropagation through time</h2>
+    <p class="lede">Same idea as normal backpropagation, with one twist: the error has to travel backwards through time as well as through layers.</p>
+
+    <p>Training runs in four moves:</p>
+    <ul class="plain">
+      <li><strong>1 · Forward.</strong> Run the whole sequence, storing every h<sub>t</sub> along the way.</li>
+      <li><strong>2 · Loss.</strong> Compare predictions to targets. If there is an output at every step, add up the losses: <code>L = L₁ + L₂ + … + L<sub>T</sub></code>.</li>
+      <li><strong>3 · Backward.</strong> Push the error back from step T to step 1. Because U, W and V are used at every step, each one collects a gradient contribution from <em>every</em> step — and these are summed.</li>
+      <li><strong>4 · Update.</strong> One optimiser step on the summed gradients. Repeat.</li>
+    </ul>
+
+    <div class="analogy">
+      <p>Your team loses a cricket match by four runs. The mistake was not only the last over — it was the dropped catch in over 12 and the run-out in over 5 as well. Assigning a share of the blame backwards through every over is exactly what <strong>backpropagation through time</strong> does.</p>
+    </div>
+  </div>
+
+  <figure>
+    <div class="strip">
+      <svg viewBox="0 0 900 300" role="img" aria-label="An unrolled RNN with losses at each time step on top and red gradient arrows flowing backwards from the final loss through every earlier time step.">
+        <defs>
+          <marker id="a6h" markerWidth="9" markerHeight="9" refX="7" refY="3.2" orient="auto"><path d="M0,0 L7,3.2 L0,6.4 z" fill="var(--pen-h)"/></marker>
+          <marker id="a6g" markerWidth="9" markerHeight="9" refX="7" refY="3.2" orient="auto"><path d="M0,0 L7,3.2 L0,6.4 z" fill="var(--pen-g)"/></marker>
+          <marker id="a6y" markerWidth="9" markerHeight="9" refX="9" refY="3.2" orient="auto"><path d="M0,0 L7,3.2 L0,6.4 z" fill="var(--pen-y)"/></marker>
+        </defs>
+        <g id="bptt"></g>
+      </svg>
+    </div>
+    <figcaption><b>Forward in pink, backward in red.</b> The gradient from the loss at step 4 does not stop at step 4 — it keeps travelling left, one multiplication by <b>W</b> at a time.</figcaption>
+  </figure>
+
+  <div class="col">
+    <h3>Truncated BPTT</h3>
+    <p>A sequence of 10,000 steps would mean holding 10,000 hidden states in memory and backpropagating through all of them. Instead we chop the sequence into chunks of, say, 50 steps: run forward through the chunk, backpropagate only inside it, then carry the final hidden state forward into the next chunk as its starting memory. You lose some very-long-range gradient, but training becomes possible. In Keras this is <code>stateful=True</code>; in PyTorch you call <code>.detach()</code> on the hidden state between chunks.</p>
+  </div>
+</section>
+
+<!-- ============================ 10 ============================ -->
+<section id="s10">
+  <div class="col">
+    <span class="marker">10</span>
+    <h2>Vanishing and exploding gradients</h2>
+    <p class="lede">This is the defining weakness of a simple RNN, and the reason LSTM and GRU exist. It is worth understanding properly.</p>
+
+    <p>To reach step 1 from step 100, the gradient must pass through the recurrent weight <strong>W</strong> ninety-nine times. Passing through means <em>multiplying</em>. And repeated multiplication by the same number does something dramatic.</p>
+
+    <div class="math">
+0.8<sup>50</sup>  ≈ 0.000014      <span class="note">→ the signal has vanished</span><br>
+1.2<sup>50</sup>  ≈ 9,100         <span class="note">→ the signal has exploded</span>
+    </div>
+
+    <div class="analogy">
+      <p><strong>Vanishing:</strong> a message whispered down a line of fifty people. By person fifty there is nothing left to hear — so person one never learns they said anything wrong.</p>
+      <p><strong>Exploding:</strong> a rumour that gets more dramatic at every retelling. By person fifty it is so wild that acting on it destroys everything you had already built.</p>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h4>See it happen — drag the recurrent weight</h4>
+    <div class="sliderrow">
+      <label for="wSlider">Effective per-step factor <b id="wVal">0.80</b> &nbsp;(roughly |W| × tanh′)</label>
+      <input type="range" id="wSlider" min="0.05" max="1.30" step="0.01" value="0.80">
+    </div>
+    <div id="gradviz"></div>
+    <div class="readout" id="gradOut"></div>
+  </div>
+
+  <div class="col">
+    <h3>How you spot each one in practice</h3>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th></th><th>Vanishing</th><th>Exploding</th></tr></thead>
+        <tbody>
+          <tr><td>Symptom</td><td>Loss plateaus early; model only ever uses the last few steps</td><td>Loss suddenly jumps to <code>NaN</code> or <code>inf</code>; weights blow up</td></tr>
+          <tr><td>Cause</td><td>Factors &lt; 1 multiplied many times</td><td>Factors &gt; 1 multiplied many times</td></tr>
+          <tr><td>Easy to detect?</td><td>No — it looks like an ordinary bad model</td><td>Yes — it is loud and obvious</td></tr>
+          <tr><td>Standard fix</td><td>LSTM / GRU, skip connections, shorter sequences, attention</td><td>Gradient clipping (<code>clipnorm=1.0</code>)</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3>The full toolkit of fixes</h3>
+    <ul class="plain">
+      <li><strong>Gradient clipping</strong> — if the gradient's norm exceeds a threshold, scale it back down. Two lines of code, solves exploding almost completely.</li>
+      <li><strong>Better initialisation</strong> — orthogonal or identity initialisation of W keeps early multiplications near 1.</li>
+      <li><strong>Gated cells (LSTM, GRU)</strong> — the real fix for vanishing; see the next section.</li>
+      <li><strong>Shorter sequences</strong> — truncated BPTT, or feeding summaries instead of raw steps.</li>
+      <li><strong>ReLU + careful init</strong> — helps because ReLU's derivative is 1 for positive values, so it does not shrink the signal.</li>
+      <li><strong>Attention / Transformers</strong> — remove the sequential chain entirely so there is no long product to shrink.</li>
+    </ul>
+  </div>
+</section>
+
+<!-- ============================ 11 ============================ -->
+<section id="s11">
+  <div class="col">
+    <span class="marker">11</span>
+    <h2>LSTM, GRU and the other variants</h2>
+    <p class="lede">A simple RNN overwrites its memory at every step. Gated cells let it <em>choose</em> what to keep.</p>
+
+    <div class="analogy">
+      <p>A simple RNN is a whiteboard: every new step wipes it and rewrites. An <strong>LSTM</strong> is a whiteboard with three assistants standing beside it — one decides what to rub out (<em>forget gate</em>), one decides what new material is worth writing (<em>input gate</em>), and one decides how much of the board to read aloud right now (<em>output gate</em>). Important information can sit untouched on that board for hundreds of steps.</p>
+    </div>
+  </div>
+
+  <figure>
+    <div class="strip">
+      <svg viewBox="0 0 900 250" role="img" aria-label="Comparison of a simple RNN cell which overwrites memory each step versus an LSTM cell with forget, input and output gates controlling a separate cell state line that runs straight through.">
+        <defs>
+          <marker id="a7h" markerWidth="9" markerHeight="9" refX="7" refY="3.2" orient="auto"><path d="M0,0 L7,3.2 L0,6.4 z" fill="var(--pen-h)"/></marker>
+          <marker id="a7y" markerWidth="9" markerHeight="9" refX="7" refY="3.2" orient="auto"><path d="M0,0 L7,3.2 L0,6.4 z" fill="var(--pen-y)"/></marker>
+        </defs>
+
+        <text class="svg-tiny" x="14" y="22">SIMPLE RNN — MEMORY IS OVERWRITTEN</text>
+        <rect x="60" y="46" width="300" height="58" rx="6" fill="var(--pen-h-bg)" stroke="var(--pen-h)" stroke-width="1.8"/>
+        <text class="svg-label" x="210" y="80" text-anchor="middle" fill="var(--pen-h)">tanh( Ux + Wh + b )</text>
+        <line x1="14" y1="75" x2="54" y2="75" stroke="var(--pen-h)" stroke-width="2" marker-end="url(#a7h)"/>
+        <line x1="364" y1="75" x2="410" y2="75" stroke="var(--pen-h)" stroke-width="2" marker-end="url(#a7h)"/>
+        <text class="svg-tiny" x="430" y="80" fill="var(--pen-g)">old memory survives only through W</text>
+
+        <line x1="14" y1="126" x2="886" y2="126" stroke="var(--rule)"/>
+
+        <text class="svg-tiny" x="14" y="152">LSTM — A PROTECTED MEMORY LINE WITH THREE GATES</text>
+        <!-- cell state highway -->
+        <line x1="14" y1="182" x2="700" y2="182" stroke="var(--pen-y)" stroke-width="3.5" marker-end="url(#a7y)"/>
+        <text class="svg-tiny" x="714" y="186" fill="var(--pen-y)">cell state C (long-term)</text>
+        <!-- gates -->
+        <g>
+          <circle cx="150" cy="182" r="19" fill="#fff" stroke="var(--pen-g)" stroke-width="2"/>
+          <text class="svg-tiny" x="150" y="186" text-anchor="middle" fill="var(--pen-g)">×</text>
+          <text class="svg-tiny" x="150" y="228" text-anchor="middle">forget</text>
+          <line x1="150" y1="212" x2="150" y2="204" stroke="var(--ink-3)" stroke-width="1"/>
+        </g>
+        <g>
+          <circle cx="330" cy="182" r="19" fill="#fff" stroke="var(--pen-x)" stroke-width="2"/>
+          <text class="svg-tiny" x="330" y="187" text-anchor="middle" fill="var(--pen-x)">+</text>
+          <text class="svg-tiny" x="330" y="228" text-anchor="middle">input</text>
+          <line x1="330" y1="212" x2="330" y2="204" stroke="var(--ink-3)" stroke-width="1"/>
+        </g>
+        <g>
+          <circle cx="530" cy="182" r="19" fill="#fff" stroke="var(--pen-h)" stroke-width="2"/>
+          <text class="svg-tiny" x="530" y="186" text-anchor="middle" fill="var(--pen-h)">×</text>
+          <text class="svg-tiny" x="530" y="228" text-anchor="middle">output</text>
+          <line x1="530" y1="204" x2="530" y2="212" stroke="var(--ink-3)" stroke-width="1"/>
+          <line x1="530" y1="163" x2="530" y2="150" stroke="var(--pen-h)" stroke-width="2" marker-end="url(#a7h)"/>
+          <text class="svg-tiny" x="546" y="152" fill="var(--pen-h)">h out</text>
+        </g>
+      </svg>
+    </div>
+    <figcaption><b>The key difference is the straight green line.</b> In an LSTM the cell state travels mostly by addition, not repeated multiplication — so the gradient survives the journey backwards.</figcaption>
+  </figure>
+
+  <div class="col">
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>Variant</th><th>What changes</th><th>When to reach for it</th></tr></thead>
+        <tbody>
+          <tr><td>Simple RNN</td><td>One tanh update</td><td>Short sequences, teaching, tiny devices</td></tr>
+          <tr><td>LSTM</td><td>Separate cell state + 3 gates</td><td>Long dependencies; the safe default</td></tr>
+          <tr><td>GRU</td><td>2 gates, no separate cell state</td><td>Similar accuracy, ~25% fewer parameters, trains faster</td></tr>
+          <tr><td>Bidirectional</td><td>One RNN forward, one backward, outputs joined</td><td>When the whole sequence is available up front (not live prediction)</td></tr>
+          <tr><td>Stacked / deep</td><td>Feed one RNN's outputs into another RNN</td><td>Richer hierarchical patterns; 2–3 layers is usually plenty</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="keypoint"><p><strong>Practical rule:</strong> start with a GRU. If accuracy is short, try an LSTM. Use a simple RNN only when you are teaching the concept or when the sequence is genuinely short.</p></div>
+  </div>
+</section>
+
+<!-- ============================ 12 ============================ -->
+<section id="s12">
+  <div class="col">
+    <span class="marker">12</span>
+    <h2>The same RNN, written three ways</h2>
+    <p class="lede">From-scratch NumPy to prove the equations are real, then the two lines you would actually ship.</p>
+
+    <h4>A · NumPy — the forward pass, exactly as written in section 05</h4>
+  </div>
+<pre><span class="c"># A simple RNN forward pass. No frameworks, no magic.</span>
+<span class="k">import</span> numpy <span class="k">as</span> np
+
+<span class="k">def</span> <span class="n">rnn_forward</span>(X, U, W, V, b_h, b_y):
+    <span class="s">"""X: (T, n) one row per time step."""</span>
+    T = X.shape[<span class="n">0</span>]
+    h = np.zeros((W.shape[<span class="n">0</span>], <span class="n">1</span>))     <span class="c"># h0 = blank notebook</span>
+    states, outputs = [], []
+
+    <span class="k">for</span> t <span class="k">in</span> range(T):
+        x_t = X[t].reshape(-<span class="n">1</span>, <span class="n">1</span>)
+        h = np.tanh(U @ x_t + W @ h + b_h)   <span class="c"># update the summary</span>
+        y = V @ h + b_y                      <span class="c"># read an answer off it</span>
+        states.append(h); outputs.append(y)
+
+    <span class="k">return</span> np.array(outputs), np.array(states)
+
+<span class="c"># n=1 input feature, m=1 hidden unit — the worked example above</span>
+X = np.array([[<span class="n">1.0</span>], [<span class="n">0.5</span>], [<span class="n">2.0</span>]])
+y, h = rnn_forward(X, np.array([[<span class="n">.6</span>]]), np.array([[<span class="n">.8</span>]]),
+                   np.array([[<span class="n">1.5</span>]]), np.array([[<span class="n">.1</span>]]), np.array([[-<span class="n">.2</span>]]))
+print(h.ravel())   <span class="c"># [0.6044 0.7082 0.9533]</span>
+</pre>
+
+  <div class="col"><h4>B · Keras — sentiment on IMDB, many → one</h4></div>
+<pre><span class="k">from</span> tensorflow.keras.models <span class="k">import</span> Sequential
+<span class="k">from</span> tensorflow.keras.layers <span class="k">import</span> Embedding, SimpleRNN, Dense
+
+model = Sequential([
+    Embedding(input_dim=<span class="n">10000</span>, output_dim=<span class="n">32</span>),
+    SimpleRNN(<span class="n">64</span>),                 <span class="c"># returns ONLY the last h  → many-to-one</span>
+    Dense(<span class="n">1</span>, activation=<span class="s">'sigmoid'</span>)
+])
+model.compile(optimizer=<span class="s">'adam'</span>, loss=<span class="s">'binary_crossentropy'</span>, metrics=[<span class="s">'accuracy'</span>])
+model.fit(X_train, y_train, epochs=<span class="n">5</span>, batch_size=<span class="n">64</span>, validation_split=<span class="n">0.2</span>)
+
+<span class="c"># Swap SimpleRNN(64) for LSTM(64) or GRU(64) — nothing else changes.</span>
+<span class="c"># Need one output per time step instead? SimpleRNN(64, return_sequences=True)</span>
+</pre>
+
+  <div class="col"><h4>C · PyTorch — the same model, explicit about shapes</h4></div>
+<pre><span class="k">import</span> torch, torch.nn <span class="k">as</span> nn
+
+<span class="k">class</span> <span class="n">SentimentRNN</span>(nn.Module):
+    <span class="k">def</span> __init__(self, vocab, emb=<span class="n">32</span>, hidden=<span class="n">64</span>):
+        super().__init__()
+        self.emb = nn.Embedding(vocab, emb)
+        self.rnn = nn.RNN(emb, hidden, batch_first=<span class="n">True</span>)
+        self.fc  = nn.Linear(hidden, <span class="n">1</span>)
+
+    <span class="k">def</span> forward(self, x):                <span class="c"># x: (batch, time)</span>
+        out, h_n = self.rnn(self.emb(x))  <span class="c"># out: (batch, time, hidden)</span>
+        <span class="k">return</span> self.fc(h_n[-<span class="n">1</span>])          <span class="c"># h_n[-1]: last step only</span>
+
+model = SentimentRNN(vocab=<span class="n">10000</span>)
+opt   = torch.optim.Adam(model.parameters(), lr=<span class="n">1e-3</span>)
+loss_fn = nn.BCEWithLogitsLoss()
+
+<span class="k">for</span> xb, yb <span class="k">in</span> loader:
+    opt.zero_grad()
+    loss = loss_fn(model(xb).squeeze(), yb.float())
+    loss.backward()
+    nn.utils.clip_grad_norm_(model.parameters(), <span class="n">1.0</span>)   <span class="c"># exploding-gradient fix</span>
+    opt.step()
+</pre>
+
+  <div class="col">
+    <div class="keypoint"><p><strong>The three shape mistakes everyone makes:</strong> forgetting <code>batch_first=True</code> in PyTorch (it defaults to time-first); forgetting <code>return_sequences=True</code> in Keras when you need an output per step; and feeding unpadded variable-length sequences into a batch. Use <code>pad_sequence</code> + <code>pack_padded_sequence</code> in PyTorch, or <code>Masking</code> in Keras.</p></div>
+  </div>
+</section>
+
+<!-- ============================ 13 ============================ -->
+<section id="s13">
+  <div class="col">
+    <span class="marker">13</span>
+    <h2>Limits — and where RNNs still win</h2>
+
+    <h3>The honest weaknesses</h3>
+    <ul class="plain">
+      <li><strong>They cannot be parallelised.</strong> Step 7 needs step 6's answer, so a GPU sits mostly idle. Transformers compute all positions at once, which is why they scale.</li>
+      <li><strong>Memory is still finite.</strong> Even an LSTM has to compress an entire paragraph into one fixed vector.</li>
+      <li><strong>Long-range dependencies remain hard.</strong> Better than a simple RNN, but not solved.</li>
+      <li><strong>Training is fiddly.</strong> Sensitive to initialisation, learning rate and sequence length.</li>
+    </ul>
+
+    <h3>Where they are still the right tool</h3>
+    <ul class="plain">
+      <li><strong>Small time-series problems.</strong> Sensor readings, demand forecasting, anomaly detection on modest data — an LSTM often beats a Transformer that has too few examples to learn from.</li>
+      <li><strong>Edge and embedded devices.</strong> A GRU with a few thousand parameters runs on a microcontroller; a Transformer does not.</li>
+      <li><strong>Streaming, low-latency inference.</strong> An RNN carries state forward and processes one new reading in constant time. A Transformer re-reads a window.</li>
+      <li><strong>Learning the field.</strong> Attention, encoder–decoder and sequence modelling were all invented on top of RNNs. Understanding this section is what makes Transformers make sense later.</li>
+    </ul>
+  </div>
+</section>
+
+<!-- ============================ 14 ============================ -->
+<section id="s14">
+  <div class="col">
+    <span class="marker">14</span>
+    <h2>Recap, glossary and a quick check</h2>
+
+    <div class="keypoint">
+      <p><strong>The whole lesson in six lines.</strong></p>
+      <p>1 · Ordinary networks forget; sequences need memory.<br>
+      2 · The memory is one vector, <code>h<sub>t</sub></code>, updated at every step.<br>
+      3 · <code>h<sub>t</sub> = tanh(U·x<sub>t</sub> + W·h<sub>t−1</sub> + b)</code> — the new input plus the old memory, squashed.<br>
+      4 · The same U, W, V are reused at every step, so any length works.<br>
+      5 · Training pushes the error backwards through time (BPTT), which means repeated multiplication by W.<br>
+      6 · That repeated multiplication makes gradients vanish or explode — which is why LSTM and GRU exist.</p>
+    </div>
+
+    <h3>Glossary</h3>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>Term</th><th>In one line</th></tr></thead>
+        <tbody>
+          <tr><td>Time step</td><td>One item inside a sequence</td></tr>
+          <tr><td>Hidden state</td><td>The running summary carried from step to step</td></tr>
+          <tr><td>Unrolling</td><td>Drawing one copy of the cell per time step</td></tr>
+          <tr><td>Weight sharing</td><td>Using the same U, W, V at every step</td></tr>
+          <tr><td>BPTT</td><td>Backpropagation run backwards along the time axis</td></tr>
+          <tr><td>Truncated BPTT</td><td>Backpropagating only within fixed-length chunks</td></tr>
+          <tr><td>Vanishing gradient</td><td>The learning signal shrinks to nothing over many steps</td></tr>
+          <tr><td>Exploding gradient</td><td>The learning signal grows huge; loss becomes NaN</td></tr>
+          <tr><td>Gradient clipping</td><td>Capping the gradient's size to keep training stable</td></tr>
+          <tr><td>Cell state</td><td>The LSTM's protected long-term memory line</td></tr>
+          <tr><td>seq2seq</td><td>Encoder RNN reads the input, decoder RNN writes the output</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3>Check yourself</h3>
+    <details><summary>Why can an RNN handle a 10-word sentence and a 200-word sentence with the same weights?</summary>
+      <p>Because the weights are tied to the <em>operation</em>, not to a position. The cell runs its one update rule as many times as needed, so sequence length never changes the parameter count.</p></details>
+    <details><summary>An RNN's loss suddenly becomes NaN in epoch 2. What is happening and what do you do?</summary>
+      <p>Exploding gradients. Add gradient clipping (<code>clipnorm=1.0</code> in Keras, <code>clip_grad_norm_</code> in PyTorch), and lower the learning rate.</p></details>
+    <details><summary>Your model reads 300-word reviews but only ever seems to react to the last sentence. Which problem is that?</summary>
+      <p>Vanishing gradients. Earlier steps get almost no learning signal. Switch to LSTM or GRU, or add attention.</p></details>
+    <details><summary>Sentiment analysis and named-entity recognition are both text tasks. Why are they different RNN shapes?</summary>
+      <p>Sentiment is many → one: read the whole review, output a single label. NER is many → many synced: every word needs its own tag, so you keep an output at every step (<code>return_sequences=True</code>).</p></details>
+    <details><summary>If W were set to exactly zero, what would the RNN become?</summary>
+      <p>An ordinary feed-forward network applied independently to each time step — no memory at all, since <code>h<sub>t</sub></code> would depend only on <code>x<sub>t</sub></code>.</p></details>
+    <details><summary>Why is a bidirectional RNN useless for live stock prediction?</summary>
+      <p>It reads the sequence backwards as well as forwards, so it needs the future. That is fine for a finished sentence, impossible for tomorrow's price.</p></details>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <div class="wrap">RECURRENT NEURAL NETWORKS · analogy → explanation → formalism → code</div>
+</footer>
+
+<script>
+(function(){
+  var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var NS = 'http://www.w3.org/2000/svg';
+  function el(tag, attrs, text){
+    var n = document.createElementNS(NS, tag);
+    for (var k in attrs) n.setAttribute(k, attrs[k]);
+    if (text !== undefined) n.textContent = text;
+    return n;
+  }
+
+  /* ---------- HERO: unrolled chain ---------- */
+  var chain = document.getElementById('chain');
+  if (chain){
+    var xs = [356, 496, 636, 776];
+    xs.forEach(function(x, i){
+      var g = el('g', {});
+      if (!reduce){ g.setAttribute('class','pop'); g.setAttribute('style','animation-delay:'+(0.35+i*0.28)+'s'); }
+      g.appendChild(el('rect', {x:x, y:102, width:80, height:62, rx:6,
+        fill:'var(--pen-h-bg)', stroke:'var(--pen-h)', 'stroke-width':2}));
+      var t = el('text', {class:'svg-cell', x:x+40, y:139, 'text-anchor':'middle'}, 'RNN');
+      g.appendChild(t);
+      // input
+      g.appendChild(el('line', {x1:x+40, y1:216, x2:x+40, y2:170,
+        stroke:'var(--pen-x)', 'stroke-width':2, 'marker-end':'url(#ax)'}));
+      g.appendChild(el('text', {class:'svg-label', x:x+40, y:238, 'text-anchor':'middle',
+        fill:'var(--pen-x)'}, 'x'+(i+1)));
+      // output
+      g.appendChild(el('line', {x1:x+40, y1:98, x2:x+40, y2:58,
+        stroke:'var(--pen-y)', 'stroke-width':2, 'marker-end':'url(#ay)'}));
+      g.appendChild(el('text', {class:'svg-label', x:x+40, y:48, 'text-anchor':'middle',
+        fill:'var(--pen-y)'}, 'y'+(i+1)));
+      // memory link
+      var x2 = (i < xs.length-1) ? xs[i+1]-6 : x+126;
+      g.appendChild(el('line', {x1:x+80, y1:133, x2:x2, y2:133,
+        stroke:'var(--pen-h)', 'stroke-width':2, 'marker-end':'url(#ah)'}));
+      chain.appendChild(g);
+    });
+  }
+
+  /* ---------- 04: unrolled with U / W / V ---------- */
+  var un = document.getElementById('unrolled');
+  if (un){
+    var base = [60, 260, 460, 660];
+    un.appendChild(el('text', {class:'svg-tiny', x:14, y:20}, 'THE SAME U, W AND V AT EVERY STEP'));
+    base.forEach(function(x, i){
+      un.appendChild(el('rect', {x:x, y:130, width:110, height:64, rx:6,
+        fill:'var(--pen-h-bg)', stroke:'var(--pen-h)', 'stroke-width':2}));
+      un.appendChild(el('text', {class:'svg-cell', x:x+55, y:169, 'text-anchor':'middle'}, 'h'+(i+1)));
+      // input + U
+      un.appendChild(el('line', {x1:x+55, y1:262, x2:x+55, y2:200,
+        stroke:'var(--pen-x)', 'stroke-width':2, 'marker-end':'url(#a3x)'}));
+      un.appendChild(el('text', {class:'svg-label', x:x+55, y:284, 'text-anchor':'middle',
+        fill:'var(--pen-x)'}, 'x'+(i+1)));
+      un.appendChild(el('text', {class:'svg-tiny', x:x+64, y:234, fill:'var(--pen-x)'}, 'U'));
+      // output + V
+      un.appendChild(el('line', {x1:x+55, y1:126, x2:x+55, y2:70,
+        stroke:'var(--pen-y)', 'stroke-width':2, 'marker-end':'url(#a3y)'}));
+      un.appendChild(el('text', {class:'svg-label', x:x+55, y:58, 'text-anchor':'middle',
+        fill:'var(--pen-y)'}, 'y'+(i+1)));
+      un.appendChild(el('text', {class:'svg-tiny', x:x+64, y:104, fill:'var(--pen-y)'}, 'V'));
+      // W link
+      var to = (i < base.length-1) ? base[i+1]-6 : x+176;
+      un.appendChild(el('line', {x1:x+110, y1:162, x2:to, y2:162,
+        stroke:'var(--pen-h)', 'stroke-width':2.4, 'marker-end':'url(#a3h)'}));
+      un.appendChild(el('text', {class:'svg-tiny', x:(x+110+to)/2, y:153,
+        'text-anchor':'middle', fill:'var(--pen-h)'}, 'W'));
+    });
+    un.appendChild(el('line', {x1:14, y1:162, x2:54, y2:162,
+      stroke:'var(--pen-h)', 'stroke-width':2, 'stroke-dasharray':'4 4', 'marker-end':'url(#a3h)'}));
+    un.appendChild(el('text', {class:'svg-tiny', x:14, y:152, fill:'var(--pen-h)'}, 'h0 = 0'));
+    un.appendChild(el('line', {x1:60, y1:308, x2:836, y2:308, stroke:'var(--ink-3)', 'stroke-width':1}));
+    un.appendChild(el('text', {class:'svg-tiny', x:60, y:324}, 'time  ▸'));
+  }
+
+  /* ---------- 08: five shapes ---------- */
+  var sh = document.getElementById('shapes');
+  if (sh){
+    var specs = [
+      {t:'one → one',        ins:1, outs:1, mode:'aligned'},
+      {t:'one → many',       ins:1, outs:3, mode:'first-in'},
+      {t:'many → one',       ins:3, outs:1, mode:'last-out'},
+      {t:'many → many',      ins:3, outs:3, mode:'aligned'},
+      {t:'many → many *',    ins:3, outs:3, mode:'seq2seq'}
+    ];
+    specs.forEach(function(s, si){
+      var ox = 20 + si*186;
+      var n  = Math.max(s.ins, s.outs);
+      var cw = 26, gap = 6;
+      if (s.mode === 'seq2seq'){ n = 5; }
+      sh.appendChild(el('text', {class:'svg-tiny', x:ox, y:24, fill:'var(--ink)'}, s.t));
+      for (var i=0;i<n;i++){
+        var cx = ox + i*(cw+gap);
+        sh.appendChild(el('rect', {x:cx, y:110, width:cw, height:44, rx:4,
+          fill:'var(--pen-h-bg)', stroke:'var(--pen-h)', 'stroke-width':1.5}));
+        if (i<n-1) sh.appendChild(el('line', {x1:cx+cw, y1:132, x2:cx+cw+gap-2, y2:132,
+          stroke:'var(--pen-h)', 'stroke-width':1.6, 'marker-end':'url(#a5h)'}));
+
+        var hasIn = false, hasOut = false;
+        if (s.mode === 'aligned'){ hasIn = i < s.ins; hasOut = i < s.outs; }
+        if (s.mode === 'first-in'){ hasIn = (i === 0); hasOut = true; }
+        if (s.mode === 'last-out'){ hasIn = true; hasOut = (i === n-1); }
+        if (s.mode === 'seq2seq'){ hasIn = i < 3; hasOut = i >= 3; }
+
+        if (hasIn){
+          sh.appendChild(el('rect', {x:cx+7, y:184, width:16, height:16, rx:2, fill:'var(--pen-x)'}));
+          sh.appendChild(el('line', {x1:cx+15, y1:182, x2:cx+15, y2:158,
+            stroke:'var(--pen-x)', 'stroke-width':1.4}));
+        }
+        if (hasOut){
+          sh.appendChild(el('rect', {x:cx+7, y:66, width:16, height:16, rx:2, fill:'var(--pen-y)'}));
+          sh.appendChild(el('line', {x1:cx+15, y1:106, x2:cx+15, y2:84,
+            stroke:'var(--pen-y)', 'stroke-width':1.4}));
+        }
+      }
+      if (s.mode === 'seq2seq'){
+        var split = ox + 93;
+        sh.appendChild(el('line', {x1:split, y1:96, x2:split, y2:168,
+          stroke:'var(--ink-3)', 'stroke-width':1, 'stroke-dasharray':'3 3'}));
+        sh.appendChild(el('text', {class:'svg-tiny', x:ox+4, y:224}, 'encode'));
+        sh.appendChild(el('text', {class:'svg-tiny', x:split+6, y:224}, 'decode'));
+      }
+    });
+    sh.appendChild(el('text', {class:'svg-tiny', x:20, y:272},
+      '* encoder\u2013decoder: input is read fully before any output is produced'));
+  }
+
+  /* ---------- 09: BPTT ---------- */
+  var bp = document.getElementById('bptt');
+  if (bp){
+    var bx = [70, 260, 450, 640];
+    bp.appendChild(el('text', {class:'svg-tiny', x:14, y:20}, 'FORWARD ▸ PINK   ·   BACKWARD ◂ RED'));
+    bx.forEach(function(x, i){
+      bp.appendChild(el('rect', {x:x, y:120, width:104, height:58, rx:6,
+        fill:'var(--pen-h-bg)', stroke:'var(--pen-h)', 'stroke-width':1.8}));
+      bp.appendChild(el('text', {class:'svg-cell', x:x+52, y:156, 'text-anchor':'middle'}, 'h'+(i+1)));
+      bp.appendChild(el('line', {x1:x+52, y1:246, x2:x+52, y2:186,
+        stroke:'var(--pen-x)', 'stroke-width':1.8, 'marker-end':'url(#a6h)'}));
+      bp.appendChild(el('text', {class:'svg-label', x:x+52, y:266, 'text-anchor':'middle',
+        fill:'var(--pen-x)'}, 'x'+(i+1)));
+      bp.appendChild(el('line', {x1:x+52, y1:116, x2:x+52, y2:78,
+        stroke:'var(--pen-y)', 'stroke-width':1.8, 'marker-end':'url(#a6y)'}));
+      bp.appendChild(el('text', {class:'svg-label', x:x+52, y:66, 'text-anchor':'middle',
+        fill:'var(--pen-y)'}, 'L'+(i+1)));
+      if (i < bx.length-1){
+        bp.appendChild(el('line', {x1:x+104, y1:140, x2:bx[i+1]-6, y2:140,
+          stroke:'var(--pen-h)', 'stroke-width':2, 'marker-end':'url(#a6h)'}));
+        bp.appendChild(el('line', {x1:bx[i+1], y1:166, x2:x+110, y2:166,
+          stroke:'var(--pen-g)', 'stroke-width':2, 'marker-end':'url(#a6g)'}));
+        bp.appendChild(el('text', {class:'svg-tiny', x:(x+104+bx[i+1])/2, y:190,
+          'text-anchor':'middle', fill:'var(--pen-g)'}, '× W'));
+      }
+    });
+    bp.appendChild(el('path', {d:'M744,80 C 800,80 800,166 754,166',
+      fill:'none', stroke:'var(--pen-g)', 'stroke-width':2, 'marker-end':'url(#a6g)'}));
+    bp.appendChild(el('text', {class:'svg-tiny', x:806, y:126, fill:'var(--pen-g)'}, 'error enters'));
+    bp.appendChild(el('text', {class:'svg-tiny', x:14, y:290, fill:'var(--pen-g)'},
+      'gradient for W = sum of its contribution at every single step'));
+  }
+
+  /* ---------- 07: forward-pass stepper ---------- */
+  var U=0.6, W=0.8, BH=0.1, V=1.5, BY=-0.2;
+  var XS=[1.0, 0.5, 2.0];
+  var step=0, hcur=0;
+  var fwdOut=document.getElementById('fwdOut');
+  var fwdViz=document.getElementById('fwdviz');
+  var bNext=document.getElementById('fwdNext'), bAll=document.getElementById('fwdAll'), bRes=document.getElementById('fwdReset');
+
+  function drawFwd(active){
+    if(!fwdViz) return;
+    fwdViz.innerHTML='';
+    var svg=el('svg',{viewBox:'0 0 730 200',role:'img','aria-label':'Three RNN time steps with the running hidden value shown at each.'});
+    var defs=el('defs',{});
+    var m=el('marker',{id:'af', markerWidth:9, markerHeight:9, refX:7, refY:3.2, orient:'auto'});
+    m.appendChild(el('path',{d:'M0,0 L7,3.2 L0,6.4 z', fill:'var(--pen-h)'}));
+    defs.appendChild(m); svg.appendChild(defs);
+    var hs=[0.6044,0.7082,0.9533];
+    var pos=[80,280,480];
+    svg.appendChild(el('text',{class:'svg-tiny',x:10,y:100,fill:'var(--pen-h)'},'h0=0'));
+    svg.appendChild(el('line',{x1:44,y1:96,x2:74,y2:96,stroke:'var(--pen-h)','stroke-width':2,'stroke-dasharray':'4 4'}));
+    pos.forEach(function(x,i){
+      var on=i<active;
+      svg.appendChild(el('rect',{x:x,y:70,width:120,height:54,rx:6,
+        fill:on?'var(--pen-h-bg)':'#fff', stroke:on?'var(--pen-h)':'var(--rule)','stroke-width':on?2:1.5}));
+      svg.appendChild(el('text',{class:'svg-label',x:x+60,y:102,'text-anchor':'middle',
+        fill:on?'var(--pen-h)':'var(--ink-3)'}, on? hs[i].toFixed(4) : 'h'+(i+1)));
+      svg.appendChild(el('line',{x1:x+60,y1:168,x2:x+60,y2:130,
+        stroke:on?'var(--pen-x)':'var(--rule)','stroke-width':1.8}));
+      svg.appendChild(el('text',{class:'svg-label',x:x+60,y:186,'text-anchor':'middle',
+        fill:on?'var(--pen-x)':'var(--ink-3)'}, 'x='+XS[i].toFixed(1)));
+      if(i<2) svg.appendChild(el('line',{x1:x+120,y1:96,x2:pos[i+1]-6,y2:96,
+        stroke:(i<active-1)?'var(--pen-h)':'var(--rule)','stroke-width':2,'marker-end':'url(#af)'}));
+      svg.appendChild(el('text',{class:'svg-tiny',x:x+60,y:56,'text-anchor':'middle'},'t = '+(i+1)));
+    });
+    if(active===3){
+      svg.appendChild(el('line',{x1:600,y1:96,x2:646,y2:96,stroke:'var(--pen-y)','stroke-width':2}));
+      svg.appendChild(el('text',{class:'svg-label',x:652,y:100,fill:'var(--pen-y)'},'y=1.23'));
+    }
+    fwdViz.appendChild(svg);
+  }
+
+  function fwdStep(){
+    if(step>=XS.length) return;
+    var x=XS[step];
+    var z=U*x + W*hcur + BH;
+    var hprev=hcur;
+    hcur=Math.tanh(z);
+    step++;
+    var txt='t = '+step+'\n'
+      +'  z = U·x + W·h_prev + b\n'
+      +'    = 0.6×'+x.toFixed(1)+' + 0.8×'+hprev.toFixed(4)+' + 0.1 = '+z.toFixed(4)+'\n'
+      +'  h'+step+' = tanh('+z.toFixed(4)+') = '+hcur.toFixed(4);
+    if(step===XS.length){
+      txt+='\n\nfinal answer  y = V·h + b_y = 1.5×'+hcur.toFixed(4)+' − 0.2 = '+(V*hcur+BY).toFixed(4);
+      bNext.disabled=true; bAll.disabled=true;
+    }
+    fwdOut.textContent=txt;
+    drawFwd(step);
+  }
+
+  if(bNext){
+    bNext.addEventListener('click', fwdStep);
+    bAll.addEventListener('click', function(){ while(step<XS.length) fwdStep(); });
+    bRes.addEventListener('click', function(){
+      step=0; hcur=0; bNext.disabled=false; bAll.disabled=false;
+      fwdOut.textContent='Press "Next time step" to begin. h₀ = 0.0000 — the notebook is blank.';
+      drawFwd(0);
+    });
+    drawFwd(0);
+  }
+
+  /* ---------- 10: vanishing / exploding demo ---------- */
+  var slider=document.getElementById('wSlider'),
+      wVal=document.getElementById('wVal'),
+      gv=document.getElementById('gradviz'),
+      go=document.getElementById('gradOut');
+
+  function drawGrad(){
+    if(!gv) return;
+    var w=parseFloat(slider.value);
+    wVal.textContent=w.toFixed(2);
+    var N=30, vals=[], v=1;
+    for(var i=0;i<N;i++){ vals.push(v); v*=w; }
+    var maxv=Math.max.apply(null, vals.map(Math.abs));
+    gv.innerHTML='';
+    var svg=el('svg',{viewBox:'0 0 700 200',role:'img',
+      'aria-label':'Bar chart of gradient magnitude across thirty time steps.'});
+    var bw=700/N;
+    vals.forEach(function(val,i){
+      var frac=Math.abs(val)/maxv;
+      var hgt=Math.max(1, frac*150);
+      var col = w<1 ? 'var(--pen-g)' : (w>1 ? 'var(--pen-h)' : 'var(--pen-y)');
+      svg.appendChild(el('rect',{x:i*bw+1.5, y:170-hgt, width:bw-3, height:hgt,
+        rx:1.5, fill:col, opacity: 0.35 + 0.65*frac}));
+    });
+    svg.appendChild(el('line',{x1:0,y1:170,x2:700,y2:170,stroke:'var(--ink-3)','stroke-width':1}));
+    svg.appendChild(el('text',{class:'svg-tiny',x:2,y:190},'step 1  (nearest the loss)'));
+    svg.appendChild(el('text',{class:'svg-tiny',x:698,y:190,'text-anchor':'end'},'step 30  (deepest in the past)'));
+    gv.appendChild(svg);
+
+    var last=vals[N-1];
+    var verdict;
+    if(w<0.9)      verdict='VANISHING — after 30 steps the gradient is '+last.toExponential(2)+' of its original size.\nSteps this far back learn almost nothing. Real memory ends after a handful of steps.';
+    else if(w<1.0) verdict='FADING SLOWLY — '+last.toExponential(2)+' remains after 30 steps. Usable memory, but it still dies out over a long paragraph.';
+    else if(w<1.05)verdict='THE KNIFE EDGE — the signal is roughly preserved. This is exactly what LSTM and GRU gates are engineered to hold.';
+    else           verdict='EXPLODING — the gradient is now '+last.toExponential(2)+' times its original size.\nOne update this large wrecks the weights; loss goes to NaN. Clip it.';
+    go.textContent='per-step factor = '+w.toFixed(2)+'\n\n'+verdict;
+  }
+  if(slider){ slider.addEventListener('input', drawGrad); drawGrad(); }
+})();
+</script>
+</body>
+</html>
